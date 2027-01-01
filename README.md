@@ -1,27 +1,43 @@
-# azure-resource-locks-governance
+# Protecting Azure Resources with Resource Locks
 
+## Objective
 
-![Azure](https://img.shields.io/badge/Azure-Governance-0089D6?style=flat&logo=microsoftazure)
-![IaC](https://img.shields.io/badge/IaC-Bicep-0078D4?style=flat)
-![Security](https://img.shields.io/badge/Control_Plane-Locked-critical)
+Apply a read-only lock at resource group scope and a delete lock on an Ubuntu virtual machine in East US, then validate that deletion of the virtual machine is blocked.
 
-## 📌 Project Overview
+## Resources Created
 
+- Virtual machine `vm1`, Standard_B2s, Ubuntu 24.04 LTS, East US
+- Virtual network `vnet-eastus-1`, `172.16.0.0/16`, with subnet `snet-eastus-1`, `172.16.0.0/24`
+- Network security group `vm1-nsg` with an inbound SSH rule on port 22
+- Public IP address `vm1-ip`, Standard SKU, static allocation
+- Network interface `vm1338`, private IP address `172.16.0.4`
+- Read-only lock `Resource Read` at resource group scope
+- Delete lock `vmdel` on virtual machine `vm1`
+- Bicep file `iac/main.bicep` defining the resources and locks
 
-This project implements defense-in-depth governance using **Azure Resource Locks** (`CanNotDelete` and `ReadOnly`) across an Ubuntu compute workload and its underlying virtual network infrastructure. The architecture is defined and deployed declaratively using **Azure Bicep**.
+## Implementation
 
----
+### 1. Review the resource group locks
 
-## 🛠️ Architecture & Governance Policy Matrix
+Opened the Locks page for the resource group and confirmed lock `Resource Read` with type Read-only at resource group scope, alongside lock `vmdel` with type Delete scoped to `vm1`.
 
-The deployment provisions a complete compute stack with governance locks enforced at two distinct scopes:
+![Resource group locks](images/01-resource-group-locks.png)
 
-```text
-Resource Group (rg-lock-demo)  <-- [ReadOnly Lock Applied]
-│
-├── Virtual Network (vnet-eastus-1 / 172.16.0.0/16)  (Inherits ReadOnly)
-├── Subnet (snet-eastus-1 / 172.16.0.0/24)          (Inherits ReadOnly)
-├── Network Security Group (vm1-nsg / SSH Port 22)  (Inherits ReadOnly)
-├── Public IP (vm1-ip / Standard Regional)          (Inherits ReadOnly)
-├── Network Interface (vm1338)                       (Inherits ReadOnly)
-└── Virtual Machine (vm1 / Ubuntu 24.04 LTS)        <-- [CanNotDelete Lock + Inherited ReadOnly]
+### 2. Review the virtual machine locks
+
+Opened the Locks page for `vm1` and confirmed the `vmdel` Delete lock scoped to the virtual machine.
+
+![Virtual machine locks](images/02-virtual-machine-locks.png)
+
+## Validation
+
+Attempted to delete `vm1` from the Azure Portal. The deletion failed because the locked scopes block the delete operation, and the portal asked for the lock to be removed before trying again.
+
+![Delete blocked by lock](images/03-delete-blocked-by-lock.png)
+
+## Key Learnings
+
+- Read-only locks at resource group scope and lock inheritance
+- Delete locks on individual resources
+- Defining resource locks in Bicep
+- Validating governance controls by attempting a blocked deletion
